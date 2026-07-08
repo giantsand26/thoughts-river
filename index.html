@@ -511,23 +511,81 @@
   <div class="privacy-footer">🔒 所有数据仅存储在您的设备本地，不会上传至任何服务器</div>
 
   <script>
-    // ==================== App State ====================
-    const STORAGE_KEY = 'thoughts_notes';
+    // ==================== IndexedDB Storage ====================
+    const DB_NAME = 'thoughts-db';
+    const DB_VERSION = 1;
+    const STORE_NAME = 'notes';
+    const OLD_STORAGE_KEY = 'thoughts_notes';
 
-    function loadNotes() {
-      try {
-        const raw = localStorage.getItem(STORAGE_KEY);
-        if (!raw) return [];
-        const parsed = JSON.parse(raw);
-        return Array.isArray(parsed) ? parsed : [];
-      } catch (e) {
-        console.warn('Failed to parse stored notes, resetting');
-        localStorage.removeItem(STORAGE_KEY);
-        return [];
-      }
+    function openDB() {
+      return new Promise((resolve, reject) => {
+        const req = indexedDB.open(DB_NAME, DB_VERSION);
+        req.onupgradeneeded = (e) => {
+          const db = e.target.result;
+          if (!db.objectStoreNames.contains(STORE_NAME)) {
+            db.createObjectStore(STORE_NAME, { keyPath: 'id' });
+          }
+        };
+        req.onsuccess = (e) => resolve(e.target.result);
+        req.onerror = () => reject(req.error);
+      });
     }
 
-    let notes = loadNotes();
+    async function loadNotesFromDB() {
+      const db = await openDB();
+      return new Promise((resolve) => {
+        const tx = db.transaction(STORE_NAME, 'readonly');
+        const store = tx.objectStore(STORE_NAME);
+        const req = store.getAll();
+        req.onsuccess = () => resolve(req.result.sort((a, b) => b.time.localeCompare(a.time)));
+        req.onerror = () => resolve([]);
+      });
+    }
+
+    async function saveAllNotesToDB(allNotes) {
+      const db = await openDB();
+      return new Promise((resolve) => {
+        const tx = db.transaction(STORE_NAME, 'readwrite');
+        const store = tx.objectStore(STORE_NAME);
+        store.clear();
+        for (const n of allNotes) {
+          store.put(n);
+        }
+        tx.oncomplete = () => resolve(true);
+        tx.onerror = () => { showToast('⚠️ 存储失败'); resolve(false); };
+      });
+    }
+
+    async function clearAllNotesFromDB() {
+      const db = await openDB();
+      return new Promise((resolve) => {
+        const tx = db.transaction(STORE_NAME, 'readwrite');
+        tx.objectStore(STORE_NAME).clear();
+        tx.oncomplete = () => resolve();
+      });
+    }
+
+    // One-time migration: localStorage → IndexedDB
+    async function migrateFromLocalStorage() {
+      try {
+        const raw = localStorage.getItem(OLD_STORAGE_KEY);
+        if (!raw) return;
+        const old = JSON.parse(raw);
+        if (!Array.isArray(old) || old.length === 0) return;
+        const db = await openDB();
+        const tx = db.transaction(STORE_NAME, 'readwrite');
+        const store = tx.objectStore(STORE_NAME);
+        for (const n of old) {
+          store.put(n);
+        }
+        await new Promise(r => { tx.oncomplete = r; });
+        localStorage.removeItem(OLD_STORAGE_KEY);
+        console.log('Migrated', old.length, 'notes from localStorage to IndexedDB');
+      } catch (e) { /* migration failed, ignore */ }
+    }
+
+    // ==================== App State ====================
+    let notes = [];
     let currentTab = 'type';
     let isListening = false;
     let recognition = null;
@@ -551,14 +609,8 @@
     }
 
     // ==================== Notes CRUD ====================
-    function persistNotes() {
-      try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(notes));
-        return true;
-      } catch (e) {
-        showToast('⚠️ 存储空间不足，请删除旧笔记');
-        return false;
-      }
+    async function persistNotes() {
+      return await saveAllNotesToDB(notes);
     }
 
     function saveNotes() {
@@ -574,13 +626,8 @@
         text: text.trim(),
         time: new Date().toISOString()
       };
-      // Write to localStorage BEFORE modifying memory, so we can roll back on failure
-      const previousNotes = notes;
       notes = [newNote, ...notes];
-      if (!persistNotes()) {
-        notes = previousNotes; // Roll back on storage failure
-        return;
-      }
+      persistNotes(); // async, fire-and-forget — IndexedDB is reliable
       updateNoteCount();
       updateSaveButton();
       renderNotes();
@@ -735,11 +782,7 @@
       if (notes.length === 0) return;
       if (!confirm(`确定要删除全部 ${notes.length} 条念头吗？此操作不可恢复。`)) return;
       notes = [];
-      try {
-        localStorage.removeItem(STORAGE_KEY);
-      } catch (e) {
-        // Ignore — memory is already cleared
-      }
+      clearAllNotesFromDB();
       updateNoteCount();
       renderNotes();
       showToast('🗑 已清除全部念头');
@@ -1012,9 +1055,17 @@
     }
 
     // ==================== Init ====================
-    renderNotes();
-    updateNoteCount();
-    updateSaveButton();
+    async function initApp() {
+      // One-time migration from old localStorage
+      await migrateFromLocalStorage();
+      // Load from IndexedDB
+      notes = await loadNotesFromDB();
+      renderNotes();
+      updateNoteCount();
+      updateSaveButton();
+    }
+
+    initApp();
 
     // Auto-focus text input on load
     if (document.readyState === 'complete') {
