@@ -1,0 +1,1022 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="念头">
+  <meta name="theme-color" content="#faf8f5">
+  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#1c1c1e">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none';">
+
+  <title>💭 念头记录器</title>
+
+  <link rel="manifest" href="manifest.json">
+  <link rel="apple-touch-icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect fill='%23faf8f5' width='100' height='100' rx='22'/><text y='.9em' font-size='70' text-anchor='middle' x='50'>💭</text></svg>">
+
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #faf8f5;
+      --card: #ffffff;
+      --text: #1d1d1f;
+      --text-secondary: #86868b;
+      --accent: #0071e3;
+      --accent-soft: #e8f2fd;
+      --danger: #ff3b30;
+      --border: #e5e5ea;
+      --shadow: 0 1px 3px rgba(0,0,0,0.06), 0 1px 2px rgba(0,0,0,0.04);
+      --radius: 14px;
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-bottom: env(safe-area-inset-bottom, 16px);
+      --toast-bg: #1d1d1f;
+      --toast-fg: #fff;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'Helvetica Neue', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      -webkit-font-smoothing: antialiased;
+      -webkit-tap-highlight-color: transparent;
+      padding-bottom: var(--safe-bottom);
+    }
+
+    /* ---- Header ---- */
+    header {
+      padding: max(16px, var(--safe-top)) 20px 8px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      position: sticky;
+      top: 0;
+      background: var(--bg);
+      z-index: 10;
+    }
+    header h1 {
+      font-size: 28px;
+      font-weight: 700;
+      letter-spacing: -0.5px;
+    }
+    .note-count {
+      font-size: 13px;
+      color: var(--text-secondary);
+      background: var(--card);
+      padding: 4px 10px;
+      border-radius: 20px;
+      border: 1px solid var(--border);
+    }
+
+    /* ---- Search ---- */
+    .search-wrap {
+      padding: 0 20px 12px;
+      position: sticky;
+      top: 52px;
+      background: var(--bg);
+      z-index: 9;
+    }
+    .search-input {
+      width: 100%;
+      height: 38px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 0 36px 0 14px;
+      font-size: 15px;
+      background: var(--card);
+      color: var(--text);
+      outline: none;
+      transition: border-color 0.2s;
+      -webkit-appearance: none;
+    }
+    .search-input:focus { border-color: var(--accent); }
+    .search-input::placeholder { color: #c7c7cc; }
+    .search-icon {
+      position: absolute;
+      right: 30px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: #c7c7cc;
+      font-size: 16px;
+      pointer-events: none;
+    }
+
+    /* ---- Tabs ---- */
+    .tabs {
+      display: flex;
+      gap: 10px;
+      padding: 0 20px 16px;
+    }
+    .tab-btn {
+      flex: 1;
+      height: 46px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      background: var(--card);
+      font-size: 15px;
+      font-weight: 500;
+      color: var(--text);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: all 0.2s;
+      -webkit-appearance: none;
+    }
+    .tab-btn.active {
+      background: var(--accent);
+      color: #fff;
+      border-color: var(--accent);
+      box-shadow: 0 2px 8px rgba(0,113,227,0.3);
+    }
+
+    /* ---- Input Area ---- */
+    .input-area {
+      padding: 0 20px 16px;
+    }
+    .text-input {
+      width: 100%;
+      min-height: 100px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px;
+      font-size: 16px;
+      font-family: inherit;
+      background: var(--card);
+      color: var(--text);
+      resize: vertical;
+      outline: none;
+      transition: border-color 0.2s;
+      line-height: 1.5;
+      -webkit-appearance: none;
+    }
+    .text-input:focus { border-color: var(--accent); }
+    .text-input::placeholder { color: #c7c7cc; }
+
+    /* Voice area */
+    .voice-area {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 16px;
+      padding: 20px 0;
+    }
+    .voice-btn {
+      width: 88px;
+      height: 88px;
+      border-radius: 50%;
+      border: none;
+      background: var(--accent);
+      color: #fff;
+      font-size: 36px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: all 0.2s;
+      position: relative;
+      -webkit-appearance: none;
+      box-shadow: 0 4px 16px rgba(0,113,227,0.35);
+    }
+    .voice-btn:active { transform: scale(0.93); }
+    .voice-btn.listening {
+      background: var(--danger);
+      box-shadow: 0 4px 20px rgba(255,59,48,0.4);
+      animation: pulse-ring 1.2s ease-out infinite;
+    }
+    @keyframes pulse-ring {
+      0%   { box-shadow: 0 0 0 0 var(--danger-pulse, rgba(255,59,48,0.5)); }
+      100% { box-shadow: 0 0 0 28px rgba(255,59,48,0); }
+    }
+    .voice-status {
+      font-size: 13px;
+      color: var(--text-secondary);
+    }
+    .voice-result {
+      width: 100%;
+      min-height: 60px;
+      padding: 14px;
+      border-radius: var(--radius);
+      background: var(--card);
+      border: 1px solid var(--border);
+      font-size: 16px;
+      line-height: 1.5;
+      color: var(--text);
+      text-align: left;
+    }
+    .voice-result.is-empty {
+      color: #c7c7cc;
+    }
+    .voice-privacy {
+      font-size: 11px;
+      color: var(--text-secondary);
+      text-align: center;
+      opacity: 0.7;
+    }
+
+    /* ---- Save Button ---- */
+    .save-row {
+      padding: 0 20px 12px;
+    }
+    .save-btn {
+      width: 100%;
+      height: 48px;
+      border-radius: var(--radius);
+      border: none;
+      background: var(--accent);
+      color: #fff;
+      font-size: 17px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s;
+      -webkit-appearance: none;
+      letter-spacing: 0.3px;
+    }
+    .save-btn:active { opacity: 0.85; transform: scale(0.985); }
+    .save-btn:disabled {
+      background: var(--border);
+      color: var(--text-secondary);
+      cursor: not-allowed;
+    }
+
+    /* ---- Notes List ---- */
+    .notes-list {
+      flex: 1;
+      padding: 0 20px;
+      overflow-y: auto;
+    }
+    .list-header {
+      font-size: 13px;
+      color: var(--text-secondary);
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      padding: 8px 4px 10px;
+    }
+    .list-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 4px 10px;
+    }
+    .copy-all-btn {
+      height: 30px;
+      padding: 0 12px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--card);
+      color: var(--accent);
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      transition: all 0.15s;
+      -webkit-appearance: none;
+    }
+    .copy-all-btn:active { background: var(--accent-soft); }
+    .copy-all-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+    .note-card {
+      background: var(--card);
+      border-radius: var(--radius);
+      padding: 16px;
+      margin-bottom: 10px;
+      box-shadow: var(--shadow);
+      position: relative;
+      transition: transform 0.2s;
+      border: 1px solid var(--border);
+      word-break: break-word;
+      touch-action: pan-y;
+      overflow: hidden;
+    }
+    .note-card.swiping {
+      transform: translateX(-80px);
+    }
+    .note-card.deleting {
+      transform: translateX(120%);
+      opacity: 0;
+      transition: all 0.3s ease-in;
+    }
+    .note-time {
+      font-size: 12px;
+      color: var(--text-secondary);
+      margin-bottom: 6px;
+    }
+    .note-text {
+      font-size: 16px;
+      line-height: 1.5;
+      white-space: pre-wrap;
+      user-select: text;
+      -webkit-user-select: text;
+    }
+    .note-actions {
+      display: flex;
+      gap: 8px;
+      margin-top: 12px;
+      justify-content: flex-end;
+    }
+    .note-copy-btn {
+      height: 32px;
+      padding: 0 14px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--card);
+      color: var(--accent);
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      transition: all 0.15s;
+      -webkit-appearance: none;
+    }
+    .note-copy-btn:active { background: var(--accent-soft); }
+    .note-copy-btn.copied { background: #34c759; color: #fff; border-color: #34c759; }
+    .note-del-btn {
+      height: 32px;
+      padding: 0 14px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--card);
+      color: var(--danger);
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      transition: all 0.15s;
+      -webkit-appearance: none;
+    }
+    .note-del-btn:active { background: #ffe5e5; }
+    .note-delete {
+      position: absolute;
+      right: -70px;
+      top: 0;
+      bottom: 0;
+      width: 64px;
+      background: var(--danger);
+      color: #fff;
+      border: none;
+      border-radius: var(--radius);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      -webkit-appearance: none;
+    }
+
+    /* ---- Empty State ---- */
+    .empty-state {
+      text-align: center;
+      padding: 60px 20px;
+      color: var(--text-secondary);
+    }
+    .empty-state .icon { font-size: 56px; margin-bottom: 16px; }
+    .empty-state p { font-size: 15px; line-height: 1.5; }
+
+    /* ---- Toast ---- */
+    .toast {
+      position: fixed;
+      top: calc(60px + var(--safe-top));
+      left: 50%;
+      transform: translateX(-50%) translateY(-20px);
+      background: var(--toast-bg);
+      color: var(--toast-fg);
+      padding: 10px 24px;
+      border-radius: 20px;
+      font-size: 14px;
+      font-weight: 500;
+      opacity: 0;
+      transition: all 0.3s;
+      pointer-events: none;
+      z-index: 100;
+    }
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* ---- Offline Banner ---- */
+    .offline-banner {
+      text-align: center;
+      padding: 6px;
+      font-size: 12px;
+      color: #b45309;
+      background: #fef3c7;
+      display: none;
+    }
+    .offline-banner.show { display: block; }
+
+    /* ---- Privacy Footer ---- */
+    .privacy-footer {
+      text-align: center;
+      padding: 16px 20px calc(16px + var(--safe-bottom));
+      font-size: 11px;
+      color: var(--text-secondary);
+      opacity: 0.6;
+    }
+
+    /* ---- Dark mode ---- */
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #1c1c1e;
+        --card: #2c2c2e;
+        --text: #f5f5f7;
+        --text-secondary: #98989d;
+        --accent: #3399ff;
+        --accent-soft: #1a3350;
+        --border: #3a3a3c;
+        --shadow: 0 1px 3px rgba(0,0,0,0.2);
+        --toast-bg: #48484a;
+        --toast-fg: #fff;
+        --danger-pulse: rgba(255,69,58,0.5);
+      }
+      .search-input { color-scheme: dark; }
+      .offline-banner { background: #3d2e00; color: #fcd34d; }
+      .save-btn:disabled { background: #3a3a3c; color: #636366; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Offline Banner -->
+  <div class="offline-banner" id="offlineBanner">📡 当前离线 — 语音转文字不可用，打字记录不受影响</div>
+
+  <!-- Toast -->
+  <div class="toast" id="toast"></div>
+
+  <!-- Header -->
+  <header>
+    <h1>💭 念头</h1>
+    <span class="note-count" id="noteCount">0 条</span>
+  </header>
+
+  <!-- Search -->
+  <div class="search-wrap">
+    <input class="search-input" id="searchInput" type="search" placeholder="搜索念头..." autocomplete="off">
+    <span class="search-icon">🔍</span>
+  </div>
+
+  <!-- Tabs -->
+  <div class="tabs">
+    <button class="tab-btn active" id="tabType" onclick="switchTab('type')">✏️ 打字</button>
+    <button class="tab-btn" id="tabVoice" onclick="switchTab('voice')">🎤 语音</button>
+  </div>
+
+  <!-- Input Area -->
+  <div class="input-area" id="inputArea">
+    <!-- Typing mode -->
+    <div id="typeMode">
+      <textarea class="text-input" id="textInput" placeholder="写下你的念头..." rows="3"></textarea>
+    </div>
+    <!-- Voice mode (hidden by default) -->
+    <div id="voiceMode" style="display:none">
+      <div class="voice-area">
+        <button class="voice-btn" id="voiceBtn" onclick="toggleVoice()">🎤</button>
+        <div class="voice-status" id="voiceStatus">点按开始说话</div>
+        <div class="voice-result is-empty" id="voiceResult">点按麦克风开始说话...</div>
+        <div class="voice-privacy">🔒 语音由 Apple 云端处理，音频不会存储在本应用</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Save -->
+  <div class="save-row">
+    <button class="save-btn" id="saveBtn" onclick="saveNote()">保存念头</button>
+  </div>
+
+  <!-- Notes List -->
+  <div class="notes-list" id="notesList">
+    <div class="list-toolbar" id="listToolbar">
+      <span class="list-header" id="listHeader">所有念头</span>
+      <div style="display:flex;gap:6px">
+        <button class="copy-all-btn" id="copyAllBtn" onclick="copyAllNotes()" disabled>📋 复制全部</button>
+        <button class="copy-all-btn" id="clearAllBtn" onclick="clearAllNotes()" disabled style="color:var(--danger);border-color:var(--danger)">🗑 清空</button>
+      </div>
+    </div>
+    <div id="notesContainer"></div>
+  </div>
+
+  <!-- Privacy Footer -->
+  <div class="privacy-footer">🔒 所有数据仅存储在您的设备本地，不会上传至任何服务器</div>
+
+  <script>
+    // ==================== App State ====================
+    const STORAGE_KEY = 'thoughts_notes';
+
+    function loadNotes() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return [];
+        const parsed = JSON.parse(raw);
+        return Array.isArray(parsed) ? parsed : [];
+      } catch (e) {
+        console.warn('Failed to parse stored notes, resetting');
+        localStorage.removeItem(STORAGE_KEY);
+        return [];
+      }
+    }
+
+    let notes = loadNotes();
+    let currentTab = 'type';
+    let isListening = false;
+    let recognition = null;
+    let voiceText = '';
+    let lastProcessedIndex = 0;
+    let searchQuery = '';
+    let touchStartX = 0;
+    let swipedCard = null;
+
+    // ==================== DOM Refs ====================
+    const $ = (sel) => document.querySelector(sel);
+
+    // ==================== Toast ====================
+    let toastTimer;
+    function showToast(msg) {
+      const el = $('#toast');
+      el.textContent = msg;
+      el.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.remove('show'), 1800);
+    }
+
+    // ==================== Notes CRUD ====================
+    function persistNotes() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(notes));
+        return true;
+      } catch (e) {
+        showToast('⚠️ 存储空间不足，请删除旧笔记');
+        return false;
+      }
+    }
+
+    function saveNotes() {
+      persistNotes();
+      updateNoteCount();
+      updateSaveButton();
+    }
+
+    function addNote(text) {
+      if (!text.trim()) return;
+      const newNote = {
+        id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+        text: text.trim(),
+        time: new Date().toISOString()
+      };
+      // Write to localStorage BEFORE modifying memory, so we can roll back on failure
+      const previousNotes = notes;
+      notes = [newNote, ...notes];
+      if (!persistNotes()) {
+        notes = previousNotes; // Roll back on storage failure
+        return;
+      }
+      updateNoteCount();
+      updateSaveButton();
+      renderNotes();
+      showToast('✅ 已保存');
+      // Clear search when saving so the new note is visible
+      if (searchQuery.trim()) {
+        $('#searchInput').value = '';
+        searchQuery = '';
+      }
+    }
+
+    function deleteNote(id) {
+      notes = notes.filter(n => n.id !== id);
+      saveNotes();
+      renderNotes();
+      showToast('🗑 已删除');
+    }
+
+    // ==================== Empty State Template ====================
+    function emptyStateHTML(icon, message) {
+      return `<div class="empty-state" id="emptyState">
+        <div class="icon">${icon}</div>
+        <p>${message}</p>
+      </div>`;
+    }
+
+    // ==================== Render ====================
+    function formatTime(isoStr) {
+      const d = new Date(isoStr);
+      const now = new Date();
+      const isToday = d.toDateString() === now.toDateString();
+      const yesterday = new Date(now);
+      yesterday.setDate(now.getDate() - 1);
+      const isYesterday = d.toDateString() === yesterday.toDateString();
+
+      const time = d.toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' });
+      if (isToday) return `今天 ${time}`;
+      if (isYesterday) return `昨天 ${time}`;
+      return d.toLocaleDateString('zh-CN', { month: 'short', day: 'numeric' }) + ' ' + time;
+    }
+
+    function renderNotes() {
+      const container = $('#notesContainer');
+      const listHeader = $('#listHeader');
+
+      let filtered = notes;
+      if (searchQuery.trim()) {
+        const q = searchQuery.trim().toLowerCase();
+        filtered = notes.filter(n => n.text.toLowerCase().includes(q));
+        listHeader.textContent = `搜索结果 (${filtered.length})`;
+      } else {
+        listHeader.textContent = `所有念头`;
+      }
+
+      if (filtered.length === 0) {
+        if (searchQuery.trim()) {
+          container.innerHTML = emptyStateHTML('🔍', '没有找到匹配的念头');
+        } else {
+          container.innerHTML = emptyStateHTML('📝', '还没有记录<br>写点什么吧 ✨');
+        }
+        return;
+      }
+
+      container.innerHTML = filtered.map(n => `
+        <div class="note-card" data-id="${n.id}"
+             ontouchstart="onTouchStart(event, '${n.id}')"
+             ontouchmove="onTouchMove(event, '${n.id}')"
+             ontouchend="onTouchEnd(event, '${n.id}')">
+          <div class="note-time">${formatTime(n.time)}</div>
+          <div class="note-text">${escapeHtml(n.text)}</div>
+          <div class="note-actions">
+            <button class="note-copy-btn" onclick="event.stopPropagation(); copyNote('${n.id}')">📋 复制</button>
+            <button class="note-del-btn" onclick="event.stopPropagation(); confirmDelete('${n.id}')">🗑 删除</button>
+          </div>
+          <button class="note-delete" onclick="event.stopPropagation(); confirmDelete('${n.id}')">删除</button>
+        </div>
+      `).join('');
+    }
+
+    function escapeHtml(str) {
+      const div = document.createElement('div');
+      div.textContent = str;
+      return div.innerHTML;
+    }
+
+    // ==================== Copy / Export ====================
+    async function copyToClipboard(text) {
+      try {
+        await navigator.clipboard.writeText(text);
+        return true;
+      } catch (e) {
+        // Fallback for older browsers or non-HTTPS
+        const textarea = document.createElement('textarea');
+        textarea.value = text;
+        textarea.style.position = 'fixed';
+        textarea.style.opacity = '0';
+        document.body.appendChild(textarea);
+        textarea.select();
+        try {
+          document.execCommand('copy');
+          return true;
+        } catch (e2) {
+          return false;
+        } finally {
+          document.body.removeChild(textarea);
+        }
+      }
+    }
+
+    function copyNote(id) {
+      const note = notes.find(n => n.id === id);
+      if (!note) return;
+      copyToClipboard(note.text).then(ok => {
+        if (ok) {
+          const btn = document.querySelector(`[data-id="${id}"] .note-copy-btn`);
+          if (btn) {
+            btn.textContent = '✅ 已复制';
+            btn.classList.add('copied');
+            setTimeout(() => {
+              btn.textContent = '📋 复制';
+              btn.classList.remove('copied');
+            }, 1500);
+          }
+        } else {
+          showToast('⚠️ 复制失败，请重试');
+        }
+      });
+    }
+
+    function copyAllNotes() {
+      if (notes.length === 0) return;
+      const text = notes.map(n => {
+        const time = formatTime(n.time);
+        return `【${time}】\n${n.text}`;
+      }).join('\n\n---\n\n');
+      copyToClipboard(text).then(ok => {
+        if (ok) {
+          showToast(`✅ 已复制 ${notes.length} 条念头`);
+        } else {
+          showToast('⚠️ 复制失败，请重试');
+        }
+      });
+    }
+
+    function updateNoteCount() {
+      $('#noteCount').textContent = `${notes.length} 条`;
+      $('#copyAllBtn').disabled = notes.length === 0;
+      $('#clearAllBtn').disabled = notes.length === 0;
+    }
+
+    function clearAllNotes() {
+      if (notes.length === 0) return;
+      if (!confirm(`确定要删除全部 ${notes.length} 条念头吗？此操作不可恢复。`)) return;
+      notes = [];
+      try {
+        localStorage.removeItem(STORAGE_KEY);
+      } catch (e) {
+        // Ignore — memory is already cleared
+      }
+      updateNoteCount();
+      renderNotes();
+      showToast('🗑 已清除全部念头');
+    }
+
+    // ==================== Save Button State ====================
+    function updateSaveButton() {
+      const btn = $('#saveBtn');
+      if (currentTab === 'type') {
+        btn.disabled = !$('#textInput').value.trim();
+      } else {
+        btn.disabled = !voiceText.trim();
+      }
+    }
+
+    // Monitor input changes for button state
+    $('#textInput').addEventListener('input', updateSaveButton);
+
+    // ==================== Swipe to Delete ====================
+    function onTouchStart(e, id) {
+      touchStartX = e.touches[0].clientX;
+      if (swipedCard && swipedCard.dataset.id !== id) {
+        swipedCard.classList.remove('swiping');
+        swipedCard = null;
+      }
+    }
+
+    function onTouchMove(e, id) {
+      const dx = e.touches[0].clientX - touchStartX;
+      // Only prevent scroll when swiping horizontally
+      if (Math.abs(dx) > 10) {
+        e.preventDefault();
+      }
+      const card = document.querySelector(`[data-id="${id}"]`);
+      if (!card) return;
+      if (dx < -30) {
+        card.classList.add('swiping');
+        swipedCard = card;
+      } else if (dx >= 0) {
+        card.classList.remove('swiping');
+      }
+    }
+
+    function onTouchEnd(e, id) {
+      setTimeout(() => {
+        if (swipedCard && swipedCard.dataset.id === id) {
+          const card = swipedCard;
+          const dismissHandler = function(ev) {
+            if (!card.contains(ev.target)) {
+              card.classList.remove('swiping');
+              swipedCard = null;
+              document.removeEventListener('click', dismissHandler);
+            }
+          };
+          document.addEventListener('click', dismissHandler, { once: true });
+        }
+      }, 100);
+    }
+
+    function confirmDelete(id) {
+      if (confirm('确定删除这条念头吗？')) {
+        const card = document.querySelector(`[data-id="${id}"]`);
+        if (card) {
+          card.classList.add('deleting');
+          setTimeout(() => deleteNote(id), 280);
+        } else {
+          deleteNote(id);
+        }
+      }
+    }
+
+    // ==================== Tab Switching ====================
+    function switchTab(tab) {
+      currentTab = tab;
+      $('#tabType').classList.toggle('active', tab === 'type');
+      $('#tabVoice').classList.toggle('active', tab === 'voice');
+      $('#typeMode').style.display = tab === 'type' ? '' : 'none';
+      $('#voiceMode').style.display = tab === 'voice' ? '' : 'none';
+
+      if (tab === 'type') {
+        stopListening();
+        $('#textInput').focus();
+      }
+      updateSaveButton();
+    }
+
+    // ==================== Voice Recognition ====================
+    function initSpeech() {
+      if (recognition) return;
+
+      const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SpeechRecognition) {
+        showToast('⚠️ 当前浏览器不支持语音识别');
+        return;
+      }
+
+      recognition = new SpeechRecognition();
+      recognition.lang = 'zh-CN';
+      recognition.interimResults = true;
+      recognition.continuous = true;
+      recognition.maxAlternatives = 1;
+
+      recognition.onresult = (event) => {
+        // Track processed index to avoid double-processing on iOS Safari
+        let newFinal = '';
+        let interim = '';
+        for (let i = lastProcessedIndex; i < event.results.length; i++) {
+          const transcript = event.results[i][0].transcript;
+          if (event.results[i].isFinal) {
+            newFinal += transcript;
+            lastProcessedIndex = i + 1;
+          } else {
+            interim += transcript;
+          }
+        }
+        // On iOS Safari, resultIndex can reset; guard against that
+        if (event.resultIndex === 0 && lastProcessedIndex > 0 && !newFinal) {
+          interim = '';
+          for (let i = lastProcessedIndex; i < event.results.length; i++) {
+            interim += event.results[i][0].transcript;
+          }
+        }
+        if (newFinal) {
+          voiceText = (voiceText + ' ' + newFinal).replace(/\s+/g, ' ').trim();
+        }
+        const display = interim ? voiceText + ' ' + interim : voiceText;
+        updateVoiceDisplay(display);
+      };
+
+      recognition.onerror = (event) => {
+        console.log('Speech error:', event.error);
+        if (event.error === 'not-allowed') {
+          showToast('⚠️ 请在设置中允许麦克风权限');
+        } else if (event.error === 'no-speech') {
+          // Silent — just wait
+        } else {
+          stopListening();
+        }
+      };
+
+      recognition.onend = () => {
+        if (isListening) {
+          try { recognition.start(); } catch(e) { /* already started or aborted */ }
+        }
+      };
+    }
+
+    function updateVoiceDisplay(text) {
+      const el = $('#voiceResult');
+      el.textContent = text || '点按麦克风开始说话...';
+      el.classList.toggle('is-empty', !text);
+      updateSaveButton();
+    }
+
+    function toggleVoice() {
+      initSpeech();
+      if (!recognition) return;
+
+      if (isListening) {
+        stopListening();
+      } else {
+        startListening();
+      }
+    }
+
+    function startListening() {
+      isListening = true;
+      voiceText = '';
+      lastProcessedIndex = 0;
+      updateVoiceDisplay('');
+      $('#voiceBtn').classList.add('listening');
+      $('#voiceBtn').textContent = '⏹';
+      $('#voiceStatus').textContent = '正在聆听...';
+      updateSaveButton();
+      try {
+        recognition.start();
+      } catch(e) {
+        // May already be started from a previous session
+      }
+    }
+
+    function stopListening() {
+      isListening = false;
+      $('#voiceBtn').classList.remove('listening');
+      $('#voiceBtn').textContent = '🎤';
+      $('#voiceStatus').textContent = '点按开始说话';
+      updateSaveButton();
+      if (recognition) {
+        try { recognition.stop(); } catch(e) {}
+      }
+    }
+
+    // ==================== Save ====================
+    function saveNote() {
+      let text = '';
+      if (currentTab === 'type') {
+        text = $('#textInput').value;
+        if (!text.trim()) return;
+        addNote(text);
+        $('#textInput').value = '';
+        $('#textInput').focus();
+        updateSaveButton();
+      } else {
+        text = voiceText;
+        if (!text.trim()) return;
+        addNote(text);
+        voiceText = '';
+        lastProcessedIndex = 0;
+        updateVoiceDisplay('');
+        stopListening();
+      }
+      // Scroll notes list to top
+      $('#notesList').scrollTop = 0;
+    }
+
+    // ==================== Keyboard Shortcut ====================
+    document.addEventListener('keydown', (e) => {
+      if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
+        e.preventDefault();
+        saveNote();
+      }
+    });
+
+    // ==================== Search ====================
+    $('#searchInput').addEventListener('input', (e) => {
+      searchQuery = e.target.value;
+      renderNotes();
+    });
+
+    // ==================== Online/Offline ====================
+    function updateOnlineStatus() {
+      const offline = !navigator.onLine;
+      $('#offlineBanner').classList.toggle('show', offline);
+      if (offline && currentTab === 'voice') {
+        switchTab('type');
+        showToast('📡 离线状态，已切换到打字模式');
+      }
+    }
+    window.addEventListener('online', updateOnlineStatus);
+    window.addEventListener('offline', updateOnlineStatus);
+    updateOnlineStatus();
+
+    // ==================== Service Worker ====================
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('sw.js').then(reg => {
+        // Notify user when a new version is available
+        reg.addEventListener('updatefound', () => {
+          const newWorker = reg.installing;
+          if (newWorker) {
+            newWorker.addEventListener('statechange', () => {
+              if (newWorker.state === 'installed' && navigator.serviceWorker.controller) {
+                showToast('🔄 新版本已就绪，刷新页面生效');
+              }
+            });
+          }
+        });
+      }).catch(err => {
+        console.warn('SW registration failed:', err);
+      });
+
+      // Reload when the new SW takes over
+      navigator.serviceWorker.addEventListener('controllerchange', () => {
+        window.location.reload();
+      });
+    }
+
+    // ==================== Init ====================
+    renderNotes();
+    updateNoteCount();
+    updateSaveButton();
+
+    // Auto-focus text input on load
+    if (document.readyState === 'complete') {
+      $('#textInput').focus();
+    } else {
+      window.addEventListener('load', () => $('#textInput').focus());
+    }
+  </script>
+</body>
+</html>
