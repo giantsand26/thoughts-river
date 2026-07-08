@@ -1,9 +1,9 @@
-const CACHE_NAME = 'thoughts-cache-v5';
+const CACHE_NAME = 'thoughts-cache-v6';
 const BASE = '/thoughts-river';
 const urlsToPrecache = [
   BASE + '/',
-  BASE + '/index.html',
-  BASE + '/manifest.json'
+  BASE + '/index.html'
+  // manifest.json intentionally NOT cached — must always be fresh for PWA start_url
 ];
 
 // Install: precache core assets one-by-one (avoid all-or-nothing failure)
