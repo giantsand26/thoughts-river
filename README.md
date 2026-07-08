@@ -31,7 +31,7 @@
 
 ```bash
 cd ~/thoughts-app
-git remote add origin https://github.com/你的用户名/thoughts.git
+git remote add origin https://github.com/giantsand26/thoughts-river.git
 git add .
 git commit -m "初始化念头记录器"
 git branch -M main
@@ -45,7 +45,7 @@ git push -u origin main
 3. 「Branch」下拉选择 `main`，点击 **Save**
 4. 等待约 1-2 分钟，你会看到网址：
    ```
-   https://你的用户名.github.io/thoughts/
+   https://giantsand26.github.io/thoughts-river/
    ```
 
 ### 第 3 步：添加到 iPhone 主屏幕
