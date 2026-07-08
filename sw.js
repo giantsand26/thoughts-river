@@ -1,8 +1,9 @@
-const CACHE_NAME = 'thoughts-cache-v4';
+const CACHE_NAME = 'thoughts-cache-v5';
+const BASE = '/thoughts-river';
 const urlsToPrecache = [
-  '/',
-  '/index.html',
-  '/manifest.json'
+  BASE + '/',
+  BASE + '/index.html',
+  BASE + '/manifest.json'
 ];
 
 // Install: precache core assets one-by-one (avoid all-or-nothing failure)
@@ -59,7 +60,7 @@ self.addEventListener('fetch', (event) => {
         })
         .catch(() => {
           return caches.match(event.request).then((cached) => {
-            return cached || caches.match('/index.html');
+            return cached || caches.match(BASE + '/index.html');
           });
         })
     );
