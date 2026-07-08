@@ -882,7 +882,7 @@
 
       recognition.onend = () => {
         if (isListening) {
-          try { recognition.start(); } catch(e) { /* already started or aborted */ }
+          try { recognition.start(); } catch(e) {}
         }
       };
     }
@@ -894,7 +894,10 @@
       updateSaveButton();
     }
 
+    let voiceCooldown = false;
+
     function toggleVoice() {
+      if (voiceCooldown) return;
       initSpeech();
       if (!recognition) return;
 
@@ -916,20 +919,22 @@
       updateSaveButton();
       try {
         recognition.start();
-      } catch(e) {
-        // May already be started from a previous session
-      }
+      } catch(e) {}
     }
 
     function stopListening() {
       isListening = false;
+      voiceCooldown = true;
       $('#voiceBtn').classList.remove('listening');
       $('#voiceBtn').textContent = '🎤';
       $('#voiceStatus').textContent = '点按开始说话';
       updateSaveButton();
       if (recognition) {
+        try { recognition.abort(); } catch(e) {}
         try { recognition.stop(); } catch(e) {}
       }
+      // Prevent rapid re-tap on iOS where stop() is slow
+      setTimeout(() => { voiceCooldown = false; }, 500);
     }
 
     // ==================== Save ====================
